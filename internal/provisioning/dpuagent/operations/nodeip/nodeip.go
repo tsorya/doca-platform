@@ -29,7 +29,6 @@ import (
 	provisioningv1 "github.com/nvidia/doca-platform/api/provisioning/v1alpha1"
 	"github.com/nvidia/doca-platform/internal/provisioning/dpuagent/oobnet"
 	"github.com/nvidia/doca-platform/internal/provisioning/dpuagent/operations"
-	"github.com/nvidia/doca-platform/internal/provisioning/dpuagent/operations/dns"
 	"github.com/nvidia/doca-platform/internal/provisioning/dpuagent/statusmanager"
 	dpuutil "github.com/nvidia/doca-platform/internal/provisioning/dpuagent/util"
 	"github.com/nvidia/doca-platform/internal/provisioning/utils/bash"
@@ -75,14 +74,15 @@ func (r *ReportIPv4OOBNetwork) ShouldUpdateStatusBeforeContinue(ctx *operations.
 }
 
 func (r *ReportIPv4OOBNetwork) Execute(_ context.Context, optCtx *operations.Context) error {
-	if r.resolvConf == "" {
-		r.resolvConf = dns.ResolvConfTarget
+	resolvConf, err := resolvConfPath(r.resolvConf, optCtx)
+	if err != nil {
+		return err
 	}
 	if r.run == nil {
 		r.run = bash.Run
 	}
 	families := optCtx.Options.GetIPFamilyPolicy().Families()
-	_, report, err := reportOOBNetwork(optCtx.Status, families, r.run, r.resolvConf)
+	_, report, err := reportOOBNetwork(optCtx.Status, families, r.run, resolvConf)
 	if err != nil {
 		return err
 	}
@@ -132,8 +132,9 @@ func (s *SetNodeIP) Execute(_ context.Context, optCtx *operations.Context) error
 	if s.defaultsFile == "" {
 		s.defaultsFile = defaultKubeletDefaultsFile
 	}
-	if s.resolvConf == "" {
-		s.resolvConf = dns.ResolvConfTarget
+	resolvConf, err := resolvConfPath(s.resolvConf, optCtx)
+	if err != nil {
+		return err
 	}
 	if s.procDir == "" {
 		s.procDir = defaultProcDir
@@ -143,7 +144,7 @@ func (s *SetNodeIP) Execute(_ context.Context, optCtx *operations.Context) error
 	}
 	families := optCtx.Options.GetIPFamilyPolicy().Families()
 
-	state, report, err := reportOOBNetwork(optCtx.Status, families, s.run, s.resolvConf)
+	state, report, err := reportOOBNetwork(optCtx.Status, families, s.run, resolvConf)
 	if err != nil {
 		return err
 	}
@@ -189,6 +190,17 @@ func (s *SetNodeIP) Execute(_ context.Context, optCtx *operations.Context) error
 		return fmt.Errorf("restarting kubelet for the new node IP: %w, stderr: %s", err, stderr.String())
 	}
 	return nil
+}
+
+// resolvConfPath returns the operation's explicit path, or the path selected at startup.
+func resolvConfPath(override string, optCtx *operations.Context) (string, error) {
+	if override != "" {
+		return override, nil
+	}
+	if optCtx.Platform.ResolvConf == "" {
+		return "", fmt.Errorf("resolv.conf path is not configured")
+	}
+	return optCtx.Platform.ResolvConf, nil
 }
 
 // reportOOBNetwork records the OOB state without deciding whether kubelet can start.

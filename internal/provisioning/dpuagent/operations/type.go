@@ -26,6 +26,7 @@ import (
 	"github.com/nvidia/doca-platform/internal/provisioning/dpuagent/statestore"
 	"github.com/nvidia/doca-platform/internal/provisioning/dpuagent/statusmanager"
 	pciutil "github.com/nvidia/doca-platform/internal/provisioning/utils/pci"
+	"github.com/nvidia/doca-platform/internal/provisioning/utils/platform"
 
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/klog/v2"
@@ -58,6 +59,9 @@ type Operation interface {
 type Context struct {
 	// Options are the options for the DPU agent, loaded at startup (e.g. from command line).
 	Options opts.Options
+
+	// Platform holds the OS-specific backends selected once at startup.
+	Platform platform.Platform
 
 	// RebootMethodDiscovery is set once per agent run before operations execute.
 	// When true, the agent reports RebootMethodDiscovery=True (device-query path) on status condition;

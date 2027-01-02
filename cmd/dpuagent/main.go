@@ -45,6 +45,7 @@ import (
 	provcertificate "github.com/nvidia/doca-platform/internal/provisioning/utils/certificate"
 	"github.com/nvidia/doca-platform/internal/provisioning/utils/certificate/bootstrap"
 	providentity "github.com/nvidia/doca-platform/internal/provisioning/utils/certificate/identity"
+	"github.com/nvidia/doca-platform/internal/provisioning/utils/platform"
 
 	"github.com/spf13/pflag"
 	"golang.org/x/sys/unix"
@@ -134,6 +135,11 @@ func main() {
 		klog.Errorf("failed to validate options: %v", err)
 		os.Exit(1)
 	}
+	plat, err := platform.NewDefaultDetector().Detect()
+	if err != nil {
+		klog.Errorf("failed to detect the platform: %v", err)
+		os.Exit(1)
+	}
 	if options.DPUFlavor != "" {
 		klog.Info("--dpuflavor is deprecated and ignored; DPUFlavor is loaded from the API")
 	}
@@ -163,6 +169,7 @@ func main() {
 		WatchClient: dpuClient,
 		K8sClient:   k8sClient,
 		Options:     options,
+		Platform:    plat,
 	}
 
 	agent := dpuagent.NewDPUAgent(optCtx)

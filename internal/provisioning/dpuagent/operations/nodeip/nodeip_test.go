@@ -190,6 +190,16 @@ var _ = Describe("ReportIPv4OOBNetwork", func() {
 		Expect(reason).To(Equal(provisioningv1.OOBNetworkFamiliesReady))
 	})
 
+	It("uses the resolver path selected at startup", func() {
+		dpu := fakeDPU{addresses: []string{"10.0.110.211"}, ipv4Route: true, dnsServers: []string{"10.0.110.53"}}
+		_, resolvConf := setup("", &dpu)
+		optCtx.Platform.ResolvConf = resolvConf
+		op := &ReportIPv4OOBNetwork{run: dpu.run}
+		Expect(op.Execute(context.Background(), optCtx)).To(Succeed())
+		reason, _ := optCtx.Status.GetLocal().OOBNetwork.Readiness(optCtx.Options.GetIPFamilyPolicy().Families())
+		Expect(reason).To(Equal(provisioningv1.OOBNetworkFamiliesReady))
+	})
+
 	DescribeTable("refreshes the IPv4 report on retry without changing kubelet",
 		func(dpu fakeDPU, wantReason provisioningv1.OOBNetworkReason) {
 			const initial = "KUBELET_EXTRA_ARGS=--v=2\n"

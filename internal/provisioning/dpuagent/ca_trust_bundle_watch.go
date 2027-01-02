@@ -18,6 +18,7 @@ package dpuagent
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -89,7 +90,7 @@ func (d *DPUAgent) reconcileCATrustBundle(ctx context.Context) {
 	}
 	klog.Infof("CA trust bundle watcher: detected bundle hash drift (observed=%q desired=%q), applying trust bundle update", observed, bundleHash)
 
-	if err := applyTrustBundleToDPU(bundlePEM); err != nil {
+	if err := d.applyTrustBundleToDPU(bundlePEM); err != nil {
 		klog.Errorf("CA trust bundle watcher: failed to apply bundle to DPU OS: %v", err)
 		return
 	}
@@ -126,6 +127,9 @@ func (d *DPUAgent) currentTrustBundleHash(ctx context.Context) string {
 	return ""
 }
 
-func applyTrustBundleToDPU(bundlePEM string) error {
-	return truststore.Apply(truststore.DefaultBundleFileName, bundlePEM)
+func (d *DPUAgent) applyTrustBundleToDPU(bundlePEM string) error {
+	if d.optCtx.Platform.TrustStore.Name == "" {
+		return fmt.Errorf("CA trust-store backend is not configured")
+	}
+	return truststore.ApplyToBackend(d.optCtx.Platform.TrustStore, truststore.DefaultBundleFileName, bundlePEM)
 }

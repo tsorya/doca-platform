@@ -107,16 +107,33 @@ var defaultStore = NewDefaultStore()
 // When os-release is unavailable or matches no backend, it falls back to probing, which succeeds only
 // if exactly one backend's DetectBinary is on PATH.
 func (s *Store) DetectBackend() (Backend, error) {
+	if b, id, ok := s.matchBackend(); ok {
+		return s.requireBinary(b, id)
+	}
+	return s.probeBackend()
+}
+
+// BackendForOS returns the backend whose IDs match os-release, without requiring its DetectBinary
+// on PATH. Callers that only need the OS-specific paths can select a backend before the tool is
+// installed; Apply still fails later if the tool is missing.
+func (s *Store) BackendForOS() (Backend, error) {
+	if b, _, ok := s.matchBackend(); ok {
+		return b, nil
+	}
+	return Backend{}, fmt.Errorf("no CA trust-store backend matches os-release")
+}
+
+func (s *Store) matchBackend() (Backend, string, bool) {
 	info, err := osrelease.Load(s.ReadFile, s.OSReleasePaths)
 	if err != nil {
-		return s.probeBackend()
+		return Backend{}, "", false
 	}
 	for _, id := range info.IDs() {
 		if b, ok := s.backendForID(id); ok {
-			return s.requireBinary(b, id)
+			return b, id, true
 		}
 	}
-	return s.probeBackend()
+	return Backend{}, "", false
 }
 
 func (s *Store) backendForID(id string) (Backend, bool) {
@@ -163,13 +180,18 @@ func (s *Store) probeBackend() (Backend, error) {
 
 // Apply writes bundlePEM to fileName in the detected backend's anchor directory and refreshes the trust store.
 func (s *Store) Apply(fileName, bundlePEM string) error {
-	if fileName == "" || fileName == "." || fileName == ".." || filepath.Base(fileName) != fileName {
-		return fmt.Errorf("invalid trust bundle filename %q", fileName)
-	}
-
 	backend, err := s.DetectBackend()
 	if err != nil {
 		return err
+	}
+	return s.ApplyToBackend(backend, fileName, bundlePEM)
+}
+
+// ApplyToBackend writes bundlePEM to fileName in backend's anchor directory and refreshes the trust
+// store. It lets a caller that already selected a backend avoid detecting it again.
+func (s *Store) ApplyToBackend(backend Backend, fileName, bundlePEM string) error {
+	if fileName == "" || fileName == "." || fileName == ".." || filepath.Base(fileName) != fileName {
+		return fmt.Errorf("invalid trust bundle filename %q", fileName)
 	}
 
 	path := backend.AnchorPath(fileName)
@@ -191,4 +213,9 @@ func (s *Store) Apply(fileName, bundlePEM string) error {
 // Apply writes bundlePEM to fileName in the OS-specific anchor path and refreshes the system trust store.
 func Apply(fileName, bundlePEM string) error {
 	return defaultStore.Apply(fileName, bundlePEM)
+}
+
+// ApplyToBackend writes bundlePEM using an already selected backend.
+func ApplyToBackend(backend Backend, fileName, bundlePEM string) error {
+	return defaultStore.ApplyToBackend(backend, fileName, bundlePEM)
 }

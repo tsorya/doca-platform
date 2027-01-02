@@ -26,6 +26,7 @@ import (
 
 	"github.com/nvidia/doca-platform/internal/provisioning/dpuagent/operations"
 	"github.com/nvidia/doca-platform/internal/provisioning/utils/bash"
+	"github.com/nvidia/doca-platform/internal/provisioning/utils/platform"
 
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -42,7 +43,7 @@ const (
 	localhostEntry      = "127.0.0.1\tlocalhost\n"
 	resolvConfPath      = "/etc/resolv.conf"
 	resolvConfBakPath   = "/etc/resolv.conf.bak"
-	ResolvConfTarget    = "/var/run/systemd/resolve/resolv.conf"
+	ResolvConfTarget    = platform.SystemdResolvedResolvConf
 	resolvedConfPath    = "/etc/systemd/resolved.conf.d/01-dpf.conf"
 	nmConfPath          = "/etc/NetworkManager/conf.d/90-dpf.conf"
 	resolvedConfContent = `[Resolve]
